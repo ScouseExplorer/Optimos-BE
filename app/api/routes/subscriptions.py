@@ -10,6 +10,7 @@ from app.models.subscription import Subscription as SubscriptionModel
 from app.schemas.subscription import Subscription, SubscriptionUpdate, SubscriptionCreate
 from app.services.entitlement_service import EntitlementService
 from app.services.subscription_service import SubscriptionService
+from app.services.workspace_service import workspace_context
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 
@@ -30,11 +31,11 @@ async def upgrade_subscription(
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db)
 ):
-    """Upgrade subscription tier (free, pro, enterprise)."""
-    if tier not in ["free", "pro", "enterprise"]:
+    """Upgrade subscription tier (free, pro, agency)."""
+    if tier not in ["free", "pro", "agency"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid tier. Must be: free, pro, or enterprise"
+            detail="Invalid tier. Must be: free, pro, or agency"
         )
     
     if tier != "free" and not settings.ALLOW_SELF_SERVICE_TIER_CHANGE:
@@ -67,10 +68,11 @@ async def upgrade_subscription(
 @router.get("/usage")
 async def get_usage(
     current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    context: tuple[int, int | None] = Depends(workspace_context),
 ):
     """Get current usage statistics."""
-    subscription = SubscriptionService.get_subscription(db, current_user.id)
+    subscription = SubscriptionService.get_subscription(db, context[0])
     if not subscription:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -93,6 +95,7 @@ async def get_usage(
 async def get_entitlements(
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
+    context: tuple[int, int | None] = Depends(workspace_context),
 ):
     """Get explicit entitlement contract for frontend rendering."""
-    return EntitlementService.get_user_entitlements(db, current_user.id)
+    return EntitlementService.get_user_entitlements(db, context[0])

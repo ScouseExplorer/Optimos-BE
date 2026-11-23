@@ -15,6 +15,7 @@ from app.models.user_post import UserPost
 from app.models.global_dataset_item import GlobalDatasetItem
 from app.models.auth_action_token import AuthActionToken
 from app.models.billing_webhook_receipt import BillingWebhookReceipt
+from app.models.workspace import Workspace, WorkspaceMember
 
 __all__ = [
     "User",
@@ -33,4 +34,6 @@ __all__ = [
     "GlobalDatasetItem",
     "AuthActionToken",
     "BillingWebhookReceipt",
+    "Workspace",
+    "WorkspaceMember",
 ]

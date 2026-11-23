@@ -14,7 +14,7 @@ class Subscription(Base, AuditMixin):
     
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, unique=True, index=True)
-    tier = Column(String, default="free", index=True)  # free, pro, enterprise
+    tier = Column(String, default="free", index=True)  # free, pro, agency
     status = Column(String, default="active", index=True)  # active, cancelled, expired
     messages_limit = Column(Integer, default=100)  # monthly message limit
     messages_used = Column(Integer, default=0)  # current month usage

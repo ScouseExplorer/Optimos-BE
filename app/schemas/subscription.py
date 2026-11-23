@@ -7,7 +7,7 @@ from typing import Optional
 
 class SubscriptionCreate(BaseModel):
     """Schema for creating a subscription."""
-    tier: str = "free"  # free, pro, enterprise
+    tier: str = "free"  # free, pro, agency
     messages_limit: int = 100
 
 

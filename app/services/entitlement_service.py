@@ -19,7 +19,7 @@ class EntitlementService:
             "personal_content_audit",
             "content_strategy",
         },
-        "enterprise": {
+        "agency": {
             "generate_post",
             "basic_analytics",
             "deep_post_analysis",
@@ -29,6 +29,7 @@ class EntitlementService:
             "competitor_analysis",
             "batch_generation",
             "deep_audience_analysis",
+            "client_workspaces",
         },
     }
 
@@ -65,6 +66,8 @@ class EntitlementService:
                 "messages_limit": 0,
                 "messages_used": 0,
                 "features": [],
+                "available_features": [],
+                "max_client_workspaces": 0,
                 "credit_balance": 0,
             }
 
@@ -84,5 +87,7 @@ class EntitlementService:
                 else 0
             ),
             "features": features,
+            "available_features": features,
+            "max_client_workspaces": 5 if "client_workspaces" in features else 0,
             "credit_balance": wallet.balance,
         }

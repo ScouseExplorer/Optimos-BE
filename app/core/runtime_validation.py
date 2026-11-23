@@ -90,12 +90,15 @@ def validate_runtime_settings(settings: Settings) -> list[str]:
             "STRIPE_WEBHOOK_SECRET",
             "STRIPE_CREDIT_PRICE_ID",
             "STRIPE_PRO_PRICE_ID",
-            "STRIPE_ENTERPRISE_PRICE_ID",
             "STRIPE_SUCCESS_URL",
             "STRIPE_CANCEL_URL",
         ]:
             if not getattr(settings, field_name, None):
                 errors.append(f"{field_name} must be set for production/staging")
+
+        if not (getattr(settings, "STRIPE_AGENCY_PRICE_ID", None) or
+                getattr(settings, "STRIPE_ENTERPRISE_PRICE_ID", None)):
+            errors.append("STRIPE_AGENCY_PRICE_ID must be set for production/staging")
 
         for field_name in ["STRIPE_SUCCESS_URL", "STRIPE_CANCEL_URL"]:
             value = getattr(settings, field_name, None)

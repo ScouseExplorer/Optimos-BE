@@ -15,7 +15,7 @@ class PurchaseIntentResponse(BaseModel):
 
 
 class SubscriptionIntentRequest(BaseModel):
-    tier: Literal["pro", "enterprise"]
+    tier: Literal["pro", "agency"]
 
 
 class CustomerPortalResponse(BaseModel):

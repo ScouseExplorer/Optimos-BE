@@ -14,6 +14,7 @@ class Chat(Base, AuditMixin):
     
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id"), nullable=True, index=True)
     subscription_id = Column(Integer, ForeignKey("subscriptions.id"), nullable=False, index=True)
     user_message = Column(Text, nullable=False)  # what user sent
     ai_response = Column(Text, nullable=False)  # what AI replied

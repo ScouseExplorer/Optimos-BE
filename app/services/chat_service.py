@@ -26,6 +26,7 @@ class ChatService:
         
         chat = Chat(
             user_id=user_id,
+            workspace_id=db.info.get("workspace_id"),
             subscription_id=subscription.id,
             user_message=user_message,
             ai_response=ai_response,
@@ -42,14 +43,14 @@ class ChatService:
         """Find an already-created chat for an idempotent request."""
         return (
             db.query(Chat)
-            .filter(Chat.user_id == user_id, Chat.request_id == request_id)
+            .filter(Chat.user_id == user_id, Chat.request_id == request_id, Chat.workspace_id == db.info.get("workspace_id"))
             .first()
         )
     
     @staticmethod
     def get_chat_history(db: Session, user_id: int, limit: int = 50, offset: int = 0) -> tuple:
         """Get chat history for user (paginated)."""
-        query = db.query(Chat).filter(Chat.user_id == user_id).order_by(desc(Chat.created_at))
+        query = db.query(Chat).filter(Chat.user_id == user_id, Chat.workspace_id == db.info.get("workspace_id")).order_by(desc(Chat.created_at))
         total = query.count()
         chats = query.limit(limit).offset(offset).all()
         return chats, total
@@ -59,7 +60,8 @@ class ChatService:
         """Get specific chat message (check ownership)."""
         return db.query(Chat).filter(
             Chat.id == chat_id,
-            Chat.user_id == user_id
+            Chat.user_id == user_id,
+            Chat.workspace_id == db.info.get("workspace_id"),
         ).first()
     
     @staticmethod
@@ -67,7 +69,8 @@ class ChatService:
         """Delete chat message (check ownership)."""
         chat = db.query(Chat).filter(
             Chat.id == chat_id,
-            Chat.user_id == user_id
+            Chat.user_id == user_id,
+            Chat.workspace_id == db.info.get("workspace_id"),
         ).first()
         if chat:
             db.delete(chat)
@@ -78,6 +81,6 @@ class ChatService:
     @staticmethod
     def delete_all_chats(db: Session, user_id: int) -> int:
         """Delete all chats for user."""
-        count = db.query(Chat).filter(Chat.user_id == user_id).delete()
+        count = db.query(Chat).filter(Chat.user_id == user_id, Chat.workspace_id == db.info.get("workspace_id")).delete()
         db.commit()
         return count

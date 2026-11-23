@@ -11,6 +11,7 @@ from app.schemas.user_post import UserPostCreate, UserPostResponse, UserPostUpda
 from app.services.feature_gate_service import FeatureGateService
 from app.services.post_analysis_service import PostAnalysisService
 from app.services.user_post_service import UserPostService
+from app.services.workspace_service import scoped_request_id, workspace_context
 
 router = APIRouter(prefix="/api/posts", tags=["posts"])
 
@@ -21,8 +22,9 @@ async def list_posts(
     offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
+    context: tuple[int, int | None] = Depends(workspace_context),
 ):
-    rows, total = UserPostService.list_for_user(db, current_user.id, limit, offset)
+    rows, total = UserPostService.list_for_user(db, context[0], limit, offset)
     return {
         "items": [UserPostResponse.model_validate(row) for row in rows],
         "total": total,
@@ -36,8 +38,9 @@ async def create_post(
     data: UserPostCreate,
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
+    context: tuple[int, int | None] = Depends(workspace_context),
 ):
-    return UserPostService.create_for_user(db, current_user.id, data)
+    return UserPostService.create_for_user(db, context[0], data)
 
 
 @router.patch("/{post_id}", response_model=UserPostResponse)
@@ -46,8 +49,9 @@ async def update_post(
     data: UserPostUpdate,
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
+    context: tuple[int, int | None] = Depends(workspace_context),
 ):
-    row = UserPostService.update_for_user(db, current_user.id, post_id, data)
+    row = UserPostService.update_for_user(db, context[0], post_id, data)
     if not row:
         raise HTTPException(status_code=404, detail="Post not found")
     return row
@@ -58,8 +62,9 @@ async def delete_post(
     post_id: int,
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
+    context: tuple[int, int | None] = Depends(workspace_context),
 ):
-    deleted = UserPostService.delete_for_user(db, current_user.id, post_id)
+    deleted = UserPostService.delete_for_user(db, context[0], post_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Post not found")
     return None
@@ -72,18 +77,19 @@ async def analyze_post(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
+    context: tuple[int, int | None] = Depends(workspace_context),
 ):
-    row = UserPostService.get_for_user(db, current_user.id, post_id)
+    row = UserPostService.get_for_user(db, context[0], post_id)
     if not row:
         raise HTTPException(status_code=404, detail="Post not found")
 
     reservation = None
-    request_id = idempotency_key or str(uuid4())
+    request_id = scoped_request_id(idempotency_key or str(uuid4()), context[1])
 
     try:
         reservation = FeatureGateService.assert_and_reserve(
             db=db,
-            user_id=current_user.id,
+            user_id=context[0],
             feature_key="deep_post_analysis",
             request_id=request_id,
             description=f"Post analysis request for post_id={post_id}",
@@ -94,7 +100,7 @@ async def analyze_post(
         if payload.save_to_post:
             row = UserPostService.update_for_user(
                 db,
-                current_user.id,
+                context[0],
                 post_id,
                 UserPostUpdate(
                     topic=analysis.get("topic"),
@@ -106,12 +112,12 @@ async def analyze_post(
             if not row:
                 raise HTTPException(status_code=404, detail="Post not found")
 
-        FeatureGateService.settle_if_reserved(db, reservation, current_user.id)
+        FeatureGateService.settle_if_reserved(db, reservation, context[0])
     except HTTPException:
-        FeatureGateService.release_if_reserved(db, reservation, current_user.id)
+        FeatureGateService.release_if_reserved(db, reservation, context[0])
         raise
     except Exception:
-        FeatureGateService.release_if_reserved(db, reservation, current_user.id)
+        FeatureGateService.release_if_reserved(db, reservation, context[0])
         raise
 
     return PostAnalysisResponse(**analysis)

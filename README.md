@@ -190,7 +190,7 @@ Examples of rejected production config include:
 The backend creates Stripe Checkout Sessions directly; paid plan access is granted or updated only from verified Stripe subscription events.
 
 - `POST /api/billing/purchase-intent` starts a one-time credit purchase. Configure `STRIPE_CREDIT_PRICE_ID` as the Stripe unit price for one credit. The supplied success and cancel URLs must use the configured `FRONTEND_URL` origin.
-- `POST /api/billing/subscription-intent` accepts `{ "tier": "pro" | "enterprise" }` and returns `{ "checkout_url", "provider_intent_id" }`.
+- `POST /api/billing/subscription-intent` accepts `{ "tier": "pro" | "agency" }` and returns `{ "checkout_url", "provider_intent_id" }`.
 - `POST /api/billing/customer-portal` returns a Stripe Customer Portal URL for a user with an associated Stripe customer.
 - Configure Stripe to send `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, and `invoice.payment_failed` events to `POST /api/billing/webhooks`; set `STRIPE_WEBHOOK_SECRET`. The endpoint verifies the `Stripe-Signature` and rejects stale signatures.
 
@@ -201,18 +201,34 @@ STRIPE_SECRET_KEY=sk_live_or_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 STRIPE_CREDIT_PRICE_ID=price_...
 STRIPE_PRO_PRICE_ID=price_...
-STRIPE_ENTERPRISE_PRICE_ID=price_...
+STRIPE_AGENCY_PRICE_ID=price_...
 STRIPE_SUCCESS_URL=https://your-frontend/billing/success?session_id={CHECKOUT_SESSION_ID}
 STRIPE_CANCEL_URL=https://your-frontend/billing/cancel
 ```
 
-Use monthly recurring Stripe Prices for Pro and Enterprise: paid message quotas reset after Stripe confirms a successful subscription-cycle invoice. Free quotas reset lazily when the user next accesses their subscription after each 30-day period. Webhook event IDs are persisted to prevent a replay from repeating subscription changes or quota resets.
+Use monthly recurring Stripe Prices for Pro and Agency: paid message quotas reset after Stripe confirms a successful subscription-cycle invoice. Free quotas reset lazily when the user next accesses their subscription after each 30-day period. Webhook event IDs are persisted to prevent a replay from repeating subscription changes or quota resets. The legacy `STRIPE_ENTERPRISE_PRICE_ID` remains supported for existing deployments and subscriptions.
 
 Apply the database migration before deploying:
 
 ```bash
 alembic upgrade head
 ```
+
+## Agency Client Workspaces
+
+An active Agency account can manage up to five client workspaces. An account may grant access to two other existing users across its workspaces; the owner is the third user. The owner manages workspaces and their membership:
+
+- `GET /api/workspaces` lists accessible workspaces.
+- `POST /api/workspaces` creates one with `{ "name": "Client name" }`.
+- `PATCH /api/workspaces/{workspace_id}` renames it with `{ "name": "New name" }`.
+- `DELETE /api/workspaces/{workspace_id}` hides it without deleting its records.
+- `GET /api/workspaces/{workspace_id}/users` lists assigned users.
+- `POST /api/workspaces/{workspace_id}/users` grants access with `{ "user_id": 123 }`.
+- `DELETE /api/workspaces/{workspace_id}/users/{user_id}` revokes access.
+
+Send `X-Workspace-ID: <workspace_id>` with requests to posts, experiences, opinions, chats, usage, subscription usage, and entitlements to select a workspace. Without that header, these endpoints continue to use the signed-in user's personal data. Existing records remain personal after migration and are not moved into a client workspace. Workspace access is suspended when the owner's Agency subscription is inactive and restored when it becomes active again.
+
+Agency accounts share 750 successful post generations per billing period, including generations made by members in their workspaces. Generations use the owner's credits and subscription; the counter resets on a verified successful Stripe subscription-cycle invoice. A failed generation releases its quota reservation.
 
 ## 🧪 Development
 

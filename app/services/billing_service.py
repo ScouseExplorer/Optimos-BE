@@ -60,7 +60,7 @@ class BillingService:
     def create_subscription_intent(tier: str, user_id: int) -> dict:
         price_id = {
             "pro": settings.STRIPE_PRO_PRICE_ID,
-            "enterprise": settings.STRIPE_ENTERPRISE_PRICE_ID,
+            "agency": settings.STRIPE_AGENCY_PRICE_ID or settings.STRIPE_ENTERPRISE_PRICE_ID,
         }.get(tier)
         if not price_id:
             raise HTTPException(
@@ -513,7 +513,8 @@ class BillingService:
     def _subscription_tier(stripe_subscription: dict, metadata: dict) -> str | None:
         configured_prices = {
             settings.STRIPE_PRO_PRICE_ID: "pro",
-            settings.STRIPE_ENTERPRISE_PRICE_ID: "enterprise",
+            settings.STRIPE_AGENCY_PRICE_ID: "agency",
+            settings.STRIPE_ENTERPRISE_PRICE_ID: "agency",
         }
         configured_prices = {price_id: tier for price_id, tier in configured_prices.items() if price_id}
         items = stripe_subscription.get("items")
@@ -529,7 +530,8 @@ class BillingService:
                 return tier
         if configured_prices:
             return None
-        return metadata.get("tier")
+        tier = metadata.get("tier")
+        return "agency" if tier == "enterprise" else tier
 
     @staticmethod
     def _stripe_id(value) -> str | None:

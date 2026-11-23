@@ -38,7 +38,36 @@ class SubscriptionService:
             SubscriptionService._reset_due_free_usage(db, subscription)
         return subscription
 
-    TIER_LIMITS = {"free": 100, "pro": 10000, "enterprise": 999999}
+    TIER_LIMITS = {"free": 100, "pro": 10000, "agency": 750}
+
+    @staticmethod
+    def reserve_agency_generation(db: Session, user_id: int) -> tuple[bool, datetime | None]:
+        subscription = SubscriptionService.get_subscription(db, user_id)
+        if not subscription or subscription.tier != "agency":
+            return False, None
+        reset_at = subscription.usage_resets_at
+        updated = db.query(Subscription).filter(
+            Subscription.user_id == user_id,
+            Subscription.tier == "agency",
+            Subscription.status == "active",
+            Subscription.messages_used < Subscription.messages_limit,
+            Subscription.usage_resets_at == reset_at,
+        ).update({Subscription.messages_used: Subscription.messages_used + 1}, synchronize_session=False)
+        db.commit()
+        if not updated:
+            from fastapi import HTTPException
+            raise HTTPException(status_code=429, detail="Monthly message limit reached for this plan")
+        return True, reset_at
+
+    @staticmethod
+    def release_agency_generation(db: Session, user_id: int, reset_at: datetime | None) -> None:
+        db.query(Subscription).filter(
+            Subscription.user_id == user_id,
+            Subscription.tier == "agency",
+            Subscription.usage_resets_at == reset_at,
+            Subscription.messages_used > 0,
+        ).update({Subscription.messages_used: Subscription.messages_used - 1}, synchronize_session=False)
+        db.commit()
 
     @staticmethod
     def _reset_due_free_usage(

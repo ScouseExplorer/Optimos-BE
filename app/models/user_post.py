@@ -10,6 +10,7 @@ class UserPost(Base, AuditMixin):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id"), nullable=True, index=True)
     linkedin_post_id = Column(String(128), nullable=True, index=True)
     content = Column(Text, nullable=False)
     posted_at = Column(DateTime, nullable=True)

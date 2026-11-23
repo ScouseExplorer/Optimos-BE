@@ -10,6 +10,7 @@ class Opinion(Base, AuditMixin):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id"), nullable=True, index=True)
     topic = Column(String(200), nullable=False, index=True)
     opinion = Column(Text, nullable=False)
     confidence = Column(Integer, nullable=True)

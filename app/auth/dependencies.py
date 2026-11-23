@@ -16,6 +16,7 @@ def _set_db_security_context(db: Session, user_id: int, is_admin: bool) -> None:
     if not bind or bind.dialect.name != "postgresql":
         return
 
+    db.info["security_context"] = (user_id, is_admin)
     db.execute(
         text("SELECT set_config('app.current_user_id', :user_id, true)"),
         {"user_id": str(user_id)},
@@ -50,8 +51,12 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
     if user_id is None:
         raise credentials_exception
     
-    # Fetch user from database
-    user = db.query(User).filter(User.id == int(user_id)).first()
+    try:
+        user_id = int(user_id)
+    except (TypeError, ValueError):
+        raise credentials_exception
+    _set_db_security_context(db, user_id, False)
+    user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise credentials_exception
     if not user.is_active or payload.get("auth_version", 0) != user.auth_version:

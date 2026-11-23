@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     STRIPE_WEBHOOK_SECRET: str | None = None
     STRIPE_CREDIT_PRICE_ID: str | None = None
     STRIPE_PRO_PRICE_ID: str | None = None
+    STRIPE_AGENCY_PRICE_ID: str | None = None
     STRIPE_ENTERPRISE_PRICE_ID: str | None = None
     STRIPE_SUCCESS_URL: str | None = None
     STRIPE_CANCEL_URL: str | None = None

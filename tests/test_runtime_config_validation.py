@@ -25,7 +25,8 @@ def _base_settings(**overrides):
         "STRIPE_WEBHOOK_SECRET": "whsec_test",
         "STRIPE_CREDIT_PRICE_ID": "price_credit",
         "STRIPE_PRO_PRICE_ID": "price_pro",
-        "STRIPE_ENTERPRISE_PRICE_ID": "price_enterprise",
+        "STRIPE_AGENCY_PRICE_ID": "price_agency",
+        "STRIPE_ENTERPRISE_PRICE_ID": None,
         "STRIPE_SUCCESS_URL": "https://app.example.com/billing/success",
         "STRIPE_CANCEL_URL": "https://app.example.com/billing/cancel",
         "ALLOW_SELF_SERVICE_TIER_CHANGE": False,
@@ -99,6 +100,7 @@ def test_production_requires_stripe_billing_configuration():
         STRIPE_SECRET_KEY=None,
         STRIPE_WEBHOOK_SECRET=None,
         STRIPE_PRO_PRICE_ID=None,
+        STRIPE_AGENCY_PRICE_ID=None,
         STRIPE_ENTERPRISE_PRICE_ID=None,
         STRIPE_CREDIT_PRICE_ID=None,
     )
@@ -106,6 +108,18 @@ def test_production_requires_stripe_billing_configuration():
     assert any("STRIPE_SECRET_KEY" in error for error in errors)
     assert any("STRIPE_WEBHOOK_SECRET" in error for error in errors)
     assert any("STRIPE_PRO_PRICE_ID" in error for error in errors)
+    assert any("STRIPE_AGENCY_PRICE_ID" in error for error in errors)
+
+
+def test_production_accepts_legacy_enterprise_price():
+    settings = _base_settings(
+        ENVIRONMENT="production",
+        SECRET_KEY="this-is-a-long-safe-secret-key-for-prod-123",
+        DATABASE_URL="postgresql://db/optimos",
+        STRIPE_AGENCY_PRICE_ID=None,
+        STRIPE_ENTERPRISE_PRICE_ID="price_enterprise",
+    )
+    assert validate_runtime_settings(settings) == []
 
 
 def test_production_rejects_self_service_paid_tier_changes():

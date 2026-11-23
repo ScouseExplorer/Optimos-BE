@@ -20,6 +20,7 @@ class UsageService:
     ) -> AIUsage:
         usage = AIUsage(
             user_id=user_id,
+            workspace_id=db.info.get("workspace_id"),
             action=action,
             model=model,
             input_tokens=input_tokens,
@@ -39,7 +40,7 @@ class UsageService:
     def list_usage(db: Session, user_id: int, limit: int = 100, offset: int = 0) -> tuple[list[AIUsage], int]:
         query = (
             db.query(AIUsage)
-            .filter(AIUsage.user_id == user_id)
+            .filter(AIUsage.user_id == user_id, AIUsage.workspace_id == db.info.get("workspace_id"))
             .order_by(AIUsage.created_at.desc())
         )
         total = query.count()

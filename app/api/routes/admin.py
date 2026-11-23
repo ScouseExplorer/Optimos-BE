@@ -24,7 +24,7 @@ class DashboardStats(BaseModel):
     monthly_recurring_revenue: float
     free_users: int
     pro_users: int
-    enterprise_users: int
+    agency_users: int
     
 
 @router.get("/stats", response_model=DashboardStats)
@@ -57,7 +57,7 @@ async def get_dashboard_stats(
     # Total messages
     total_messages = db.query(func.count(Chat.id)).scalar()
     
-    # MRR Calculation (assuming Pro = $29, Enterprise = $99)
+    # MRR Calculation (assuming Pro = $29, Agency = $99)
     tiers = db.query(
         Subscription.tier,
         func.count(Subscription.id).label("count")
@@ -66,15 +66,15 @@ async def get_dashboard_stats(
     mrr = 0.0
     free_count = 0
     pro_count = 0
-    enterprise_count = 0
+    agency_count = 0
     
     for tier, count in tiers:
         if tier == "pro":
             mrr += count * 29
             pro_count = count
-        elif tier == "enterprise":
+        elif tier == "agency":
             mrr += count * 99
-            enterprise_count = count
+            agency_count = count
         elif tier == "free":
             free_count = count
     
@@ -86,7 +86,7 @@ async def get_dashboard_stats(
         monthly_recurring_revenue=mrr,
         free_users=free_count,
         pro_users=pro_count,
-        enterprise_users=enterprise_count
+        agency_users=agency_count
     )
 
 

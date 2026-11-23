@@ -23,6 +23,7 @@ from app.api.routes import (
     subscriptions,
     usage,
     users,
+    workspaces,
 )
 from app.core.config import settings
 from app.core.logging import get_logger, setup_logging
@@ -311,3 +312,4 @@ app.include_router(experiences.router)
 app.include_router(opinions.router)
 app.include_router(posts.router)
 app.include_router(global_datasets.router)
+app.include_router(workspaces.router)

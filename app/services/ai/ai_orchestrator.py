@@ -18,7 +18,8 @@ class AIOrchestrator:
         if existing_chat:
             return existing_chat
 
-        if not SubscriptionService.check_message_limit(db, user_id):
+        agency_reserved, reset_at = SubscriptionService.reserve_agency_generation(db, user_id)
+        if not agency_reserved and not SubscriptionService.check_message_limit(db, user_id):
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Monthly message limit reached for this plan",
@@ -26,6 +27,7 @@ class AIOrchestrator:
 
         reservation = None
         credits_charged = 0
+        generated = False
 
         try:
             reservation = FeatureGateService.assert_and_reserve(
@@ -56,8 +58,10 @@ class AIOrchestrator:
                 tokens_used=generation["output_tokens"],
                 request_id=request_id,
             )
+            generated = True
 
-            SubscriptionService.increment_message_usage(db, user_id, tokens=1)
+            if not agency_reserved:
+                SubscriptionService.increment_message_usage(db, user_id, tokens=1)
 
             FeatureGateService.settle_if_reserved(db, reservation, user_id)
 
@@ -76,7 +80,11 @@ class AIOrchestrator:
             return chat
 
         except HTTPException as exc:
-            FeatureGateService.release_if_reserved(db, reservation, user_id)
+            db.rollback()
+            if agency_reserved and not generated:
+                SubscriptionService.release_agency_generation(db, user_id, reset_at)
+            if not generated:
+                FeatureGateService.release_if_reserved(db, reservation, user_id)
 
             UsageService.record_usage(
                 db=db,
@@ -91,7 +99,11 @@ class AIOrchestrator:
             raise
 
         except Exception:
-            FeatureGateService.release_if_reserved(db, reservation, user_id)
+            db.rollback()
+            if agency_reserved and not generated:
+                SubscriptionService.release_agency_generation(db, user_id, reset_at)
+            if not generated:
+                FeatureGateService.release_if_reserved(db, reservation, user_id)
 
             UsageService.record_usage(
                 db=db,

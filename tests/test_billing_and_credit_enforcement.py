@@ -220,12 +220,12 @@ def test_stripe_subscription_events_update_paid_tier(client, monkeypatch):
     duplicate_checkout = client.post(
         "/api/billing/subscription-intent",
         headers=auth_headers(token),
-        json={"tier": "enterprise"},
+        json={"tier": "agency"},
     )
     assert duplicate_checkout.status_code == 409
 
     stripe_subscription["metadata"]["tier"] = "enterprise"
-    enterprise = post_signed_stripe_event(
+    agency = post_signed_stripe_event(
         client,
         {
             "id": "evt_sub_enterprise",
@@ -239,11 +239,13 @@ def test_stripe_subscription_events_update_paid_tier(client, monkeypatch):
         },
         "whsec_test",
     )
-    assert enterprise.status_code == 202
+    assert agency.status_code == 202
     top = entitlements()
-    assert top["tier"] == "enterprise"
-    assert top["messages_limit"] == 999999
+    assert top["tier"] == "agency"
+    assert top["messages_limit"] == 750
     assert "competitor_analysis" in top["features"]
+    assert "client_workspaces" in top["available_features"]
+    assert top["max_client_workspaces"] == 5
 
     # Replay does not reset usage or change state.
     usage_before = top["messages_used"]
@@ -276,9 +278,10 @@ def test_stripe_subscription_events_update_paid_tier(client, monkeypatch):
     )
     assert failed.status_code == 202
     current = entitlements()
-    assert current["tier"] == "enterprise"
+    assert current["tier"] == "agency"
     assert current["status"] == "past_due"
     assert current["features"] == []
+    assert current["max_client_workspaces"] == 0
 
     stripe_subscription["status"] = "canceled"
     canceled = post_signed_stripe_event(
@@ -347,6 +350,57 @@ def test_stripe_subscription_checkout_uses_configured_plan_price(client, monkeyp
     assert requests[0]["data"]["mode"] == "subscription"
     assert requests[0]["data"]["line_items[0][price]"] == "price_pro_monthly"
     assert requests[0]["data"]["subscription_data[metadata][user_id]"] == str(user["id"])
+
+    monkeypatch.setattr(settings, "STRIPE_AGENCY_PRICE_ID", "price_agency_monthly")
+    response = client.post(
+        "/api/billing/subscription-intent",
+        headers=auth_headers(token),
+        json={"tier": "agency"},
+    )
+    assert response.status_code == 200
+    assert requests[1]["data"]["line_items[0][price]"] == "price_agency_monthly"
+    assert requests[1]["data"]["subscription_data[metadata][tier]"] == "agency"
+
+
+def test_agency_upgrade_and_admin_stats(client, db_session_factory):
+    user, token = register_and_login(client, "agency@example.com", "agency_user")
+    promote_to_admin(db_session_factory, user["id"])
+
+    response = client.post("/api/subscriptions/upgrade/agency", headers=auth_headers(token))
+    assert response.status_code == 200
+    assert response.json()["tier"] == "agency"
+    assert client.post("/api/subscriptions/upgrade/enterprise", headers=auth_headers(token)).status_code == 400
+
+    stats = client.get("/api/admin/stats", headers=auth_headers(token)).json()
+    assert stats["agency_users"] == 1
+    assert stats["monthly_recurring_revenue"] == 99
+
+
+def test_legacy_enterprise_subscription_migration(client, engine):
+    from pathlib import Path
+    from alembic.config import Config
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import text
+
+    user, token = register_and_login(client, "migration@example.com", "migration_user")
+    client.get("/api/subscriptions/me", headers=auth_headers(token))
+    config = Config()
+    config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
+    migration = ScriptDirectory.from_config(config).get_revision("20261123_0007").module
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE subscriptions SET tier = 'enterprise', messages_used = 42 WHERE user_id = :user_id"),
+            {"user_id": user["id"]},
+        )
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.upgrade()
+            row = connection.execute(text("SELECT tier, messages_used FROM subscriptions WHERE user_id = :user_id"), {"user_id": user["id"]}).one()
+            assert tuple(row) == ("agency", 42)
+            migration.downgrade()
+            row = connection.execute(text("SELECT tier, messages_used FROM subscriptions WHERE user_id = :user_id"), {"user_id": user["id"]}).one()
+            assert tuple(row) == ("enterprise", 42)
 
 
 def test_paid_subscription_quota_resets_only_after_successful_renewal(client, monkeypatch, db_session_factory):

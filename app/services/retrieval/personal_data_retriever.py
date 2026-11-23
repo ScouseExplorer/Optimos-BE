@@ -7,10 +7,10 @@ from app.models.profile import UserProfile
 class PersonalDataRetriever:
     @staticmethod
     def retrieve(db: Session, user_id: int, query: str) -> dict:
-        profile = db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
+        profile = None if db.info.get("workspace_id") is not None else db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
         recent_chats = (
             db.query(Chat)
-            .filter(Chat.user_id == user_id)
+            .filter(Chat.user_id == user_id, Chat.workspace_id == db.info.get("workspace_id"))
             .order_by(Chat.created_at.desc())
             .limit(5)
             .all()

@@ -9,7 +9,7 @@ class UserPostService:
     def list_for_user(db: Session, user_id: int, limit: int = 100, offset: int = 0) -> tuple[list[UserPost], int]:
         query = (
             db.query(UserPost)
-            .filter(UserPost.user_id == user_id)
+            .filter(UserPost.user_id == user_id, UserPost.workspace_id == db.info.get("workspace_id"))
             .order_by(UserPost.created_at.desc())
         )
         total = query.count()
@@ -17,7 +17,7 @@ class UserPostService:
 
     @staticmethod
     def create_for_user(db: Session, user_id: int, data: UserPostCreate) -> UserPost:
-        row = UserPost(user_id=user_id, **data.model_dump())
+        row = UserPost(user_id=user_id, workspace_id=db.info.get("workspace_id"), **data.model_dump())
         db.add(row)
         db.commit()
         db.refresh(row)
@@ -27,7 +27,7 @@ class UserPostService:
     def get_for_user(db: Session, user_id: int, post_id: int) -> UserPost | None:
         return (
             db.query(UserPost)
-            .filter(UserPost.user_id == user_id, UserPost.id == post_id)
+            .filter(UserPost.user_id == user_id, UserPost.id == post_id, UserPost.workspace_id == db.info.get("workspace_id"))
             .first()
         )
 

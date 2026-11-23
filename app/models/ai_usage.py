@@ -10,6 +10,7 @@ class AIUsage(Base, AuditMixin):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id"), nullable=True, index=True)
     action = Column(String(128), nullable=False, index=True)
     model = Column(String(128), nullable=False)
     input_tokens = Column(Integer, nullable=True)
